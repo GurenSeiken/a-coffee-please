@@ -405,38 +405,84 @@ export class LatteArtSim {
       return Math.round(THREE.MathUtils.clamp(58 + balance * 22 + symmetry * 20, 48, 100));
     }
 
-    const normalizedMatch = THREE.MathUtils.clamp(matchScore / Math.max(1, targetTotal * 1.1), 0, 1);
-    const finalScore = 44 + normalizedMatch * 34 + balance * 12 + symmetry * 10;
+    const normalizedMatch = THREE.MathUtils.clamp(matchScore / Math.max(1, targetTotal * 1.08), 0, 1);
+    const asymmetric = target === 'saturn' || target === 'wizard_hat' || target === 'cactus';
+    const symWeight = asymmetric ? 4 : 8;
+    const matchWeight = asymmetric ? 40 : 36;
+    const finalScore = 44 + normalizedMatch * matchWeight + balance * 12 + symmetry * symWeight;
     return Math.round(THREE.MathUtils.clamp(finalScore, 36, 100));
   }
 
   private idealPatternMask(pattern: Exclude<LattePatternId, 'free'>, nx: number, ny: number): number {
-    if (pattern === 'heart') {
-      const hx = nx * 1.65;
-      const hy = (-ny + 0.08) * 1.65;
-      const eq = Math.pow(hx * hx + hy * hy - 0.55, 3) - hx * hx * hy * hy * hy;
-      return eq <= 0 ? 1 : 0;
+    if (pattern === 'ufo') {
+      const dome = Math.hypot(nx / 0.28, (ny + 0.28) / 0.2) < 1 && ny < -0.14;
+      const saucer = Math.hypot(nx / 0.64, (ny + 0.14) / 0.17) < 1;
+      const beamT = (ny - 0.02) / 0.64;
+      const beam = beamT >= 0 && beamT <= 1 && Math.abs(nx) < 0.16 + beamT * 0.34;
+      return dome || saucer || beam ? 1 : 0;
     }
-    if (pattern === 'tulip') {
-      const l1 = Math.hypot(nx * 1.1, (ny + 0.24) * 1.4) < 0.42;
-      const l2 = Math.hypot(nx * 1.25, (ny - 0.02) * 1.55) < 0.36;
-      const l3 = Math.hypot(nx * 1.5, (ny - 0.26) * 1.6) < 0.28;
-      return l1 || l2 || l3 ? 1 : 0;
+
+    if (pattern === 'cat_crown') {
+      const head = Math.hypot(nx / 0.44, (ny - 0.14) / 0.38) < 1;
+      const earL = ny > -0.44 && ny < -0.06 && nx < -0.1 && nx > -0.42 && Math.abs(nx + 0.28) < (ny + 0.46) * 0.55;
+      const earR = ny > -0.44 && ny < -0.06 && nx > 0.1 && nx < 0.42 && Math.abs(nx - 0.28) < (ny + 0.46) * 0.55;
+      const crown = Math.abs(nx) < 0.22 && ny > -0.62 && ny < -0.26;
+      return head || earL || earR || crown ? 1 : 0;
     }
-    if (pattern === 'swan') {
-      const wing = Math.hypot((nx - 0.05) * 1.15, (ny - 0.16) * 1.6) < 0.44;
-      const neck = Math.abs(nx + 0.14 - Math.sin((ny + 0.45) * 3.5) * 0.08) < 0.1 && ny > -0.58 && ny < 0.15;
-      return wing || neck ? 1 : 0;
+
+    if (pattern === 'octopus') {
+      const head = Math.hypot(nx / 0.38, (ny + 0.26) / 0.32) < 1;
+      let tentacle = false;
+      if (ny > -0.02 && ny < 0.68) {
+        const offsets = [-0.38, -0.13, 0.13, 0.38];
+        for (let i = 0; i < offsets.length; i++) {
+          const wave = Math.sin(ny * 8.5 + i * 1.4) * 0.08 + offsets[i] * (0.85 + ny * 0.55);
+          if (Math.abs(nx - wave) < 0.085) {
+            tentacle = true;
+            break;
+          }
+        }
+      }
+      return head || tentacle ? 1 : 0;
     }
-    if (pattern === 'bear') {
-      const head = Math.hypot(nx, ny - 0.06) < 0.44;
-      const earL = Math.hypot(nx + 0.34, ny + 0.32) < 0.19;
-      const earR = Math.hypot(nx - 0.34, ny + 0.32) < 0.19;
-      return head || earL || earR ? 1 : 0;
+
+    if (pattern === 'cactus') {
+      const trunk = Math.abs(nx) < 0.15 && ny > -0.54 && ny < 0.62;
+      const topCap = Math.hypot(nx, ny + 0.54) < 0.15;
+      const armLVert = Math.abs(nx + 0.42) < 0.11 && ny > -0.3 && ny < 0.14;
+      const armLConn = nx > -0.42 && nx < -0.1 && Math.abs(ny - 0.08) < 0.1;
+      const armRVert = Math.abs(nx - 0.42) < 0.11 && ny > -0.42 && ny < 0.02;
+      const armRConn = nx > 0.1 && nx < 0.42 && Math.abs(ny + 0.04) < 0.1;
+      return trunk || topCap || armLVert || armLConn || armRVert || armRConn ? 1 : 0;
     }
-    const inBody = Math.abs(nx) < 0.55 * (1 - Math.abs(ny) * 0.55) && Math.abs(ny) < 0.72;
-    const leafBand = Math.sin(ny * 16 - Math.abs(nx) * 6) > -0.25;
-    return inBody && leafBand ? 1 : 0;
+
+    if (pattern === 'ghost') {
+      const topDome = Math.hypot(nx / 0.42, (ny + 0.12) / 0.44) < 1 && ny <= -0.08;
+      const wavyBottom = 0.44 + Math.cos(nx * 14) * 0.09;
+      const body = Math.abs(nx) < 0.42 && ny > -0.12 && ny < wavyBottom;
+      return topDome || body ? 1 : 0;
+    }
+
+    if (pattern === 'saturn') {
+      const planet = Math.hypot(nx, ny) < 0.34;
+      const ang = -0.42;
+      const rx = nx * Math.cos(ang) - ny * Math.sin(ang);
+      const ry = nx * Math.sin(ang) + ny * Math.cos(ang);
+      const ringDist = Math.hypot(rx / 0.78, ry / 0.21);
+      const ring = ringDist > 0.78 && ringDist < 1.18;
+      return planet || ring ? 1 : 0;
+    }
+
+    // wizard_hat
+    const brim = Math.hypot(nx / 0.68, (ny - 0.36) / 0.15) < 1;
+    let cone = false;
+    if (ny > -0.64 && ny < 0.36) {
+      const t = (0.36 - ny) / 1.0; // 0 at base, 1 at tip
+      const bendX = t > 0.52 ? (t - 0.52) * 0.65 : 0;
+      const halfW = THREE.MathUtils.lerp(0.38, 0.06, t);
+      cone = Math.abs(nx - bendX) < halfW;
+    }
+    return brim || cone ? 1 : 0;
   }
 
   public exportPolaroidDataURL(
@@ -529,13 +575,13 @@ export class LatteArtSim {
       ctx.restore();
     }
 
-    ctx.fillStyle = '#4a3222';
-    ctx.font = '700 22px Fredoka, sans-serif';
+    ctx.fillStyle = '#2d1c11';
+    ctx.font = '600 21px Fraunces, Georgia, serif';
     ctx.textAlign = 'center';
     ctx.fillText(drinkTitle, 200, 416);
 
-    ctx.fillStyle = '#8b5e3b';
-    ctx.font = '600 15px Nunito, sans-serif';
+    ctx.fillStyle = '#7c5d46';
+    ctx.font = '600 14px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.fillText(`A Coffee, Please!  ·  ${score} / 100`, 200, 446);
 
     return out.toDataURL('image/png');

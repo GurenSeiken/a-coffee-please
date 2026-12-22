@@ -37,6 +37,7 @@ export class IceStation {
   private readonly targetCubes = 5;
   private coldMilkFill = 0;
   private pouring = false;
+  private readyToAdvance = false;
   private cubeAnims: CubeAnim[] = [];
   private time = 0;
 
@@ -44,6 +45,7 @@ export class IceStation {
     this.cubesAdded = 0;
     this.coldMilkFill = 0;
     this.pouring = false;
+    this.readyToAdvance = false;
     this.time = 0;
     this.cubeAnims = CUBE_SLOTS.map(([x, targetY, z], idx) => ({
       active: false,
@@ -92,10 +94,17 @@ export class IceStation {
 
     audio.playIceClink();
     triggerHaptic(14);
+    if (this.cubesAdded >= this.targetCubes && this.coldMilkFill >= 0.65 && !this.pouring) {
+      this.readyToAdvance = true;
+    }
   }
 
   public setPouringMilk(active: boolean): void {
+    const wasPouring = this.pouring;
     this.pouring = active && this.coldMilkFill < 1.0;
+    if (wasPouring && !this.pouring && this.cubesAdded >= 3 && this.coldMilkFill >= 0.65) {
+      this.readyToAdvance = true;
+    }
   }
 
   public update(
@@ -108,6 +117,12 @@ export class IceStation {
 
     if (this.pouring && this.coldMilkFill < 1) {
       this.coldMilkFill = Math.min(1, this.coldMilkFill + dt * 0.36);
+      if (this.coldMilkFill >= 1) {
+        this.pouring = false;
+        if (this.cubesAdded >= 3) {
+          this.readyToAdvance = true;
+        }
+      }
       equipment.icedMilkLayer.visible = true;
       equipment.icedMilkLayer.scale.y = Math.max(0.02, this.coldMilkFill);
       equipment.icedMilkLayer.position.y = 0.052 + this.coldMilkFill * 0.042;
@@ -164,7 +179,7 @@ export class IceStation {
       true
     );
 
-    const canContinue = this.cubesAdded >= 3 && this.coldMilkFill >= 0.65 && !this.pouring;
+    const canContinue = this.readyToAdvance;
     if (canContinue) {
       equipment.icedStraw.visible = true;
     }

@@ -69,6 +69,7 @@ class CoffeeBaristaGame {
   private lastIce: IceStatus | undefined;
   private lastPour: PourStatus | undefined;
   private polaroidUrl = '';
+  private autoAdvanceTimer: number | null = null;
 
   private clock = new THREE.Clock();
   private raycaster = new THREE.Raycaster();
@@ -126,22 +127,27 @@ class CoffeeBaristaGame {
       onSelectSleeve: (id) => this.buyOrEquipSleeve(id),
       onBackToMenu: () => this.goToMenu(),
       onKnockTrigger: () => {
+        if (this.autoAdvanceTimer !== null) return;
         this.audio.unlock();
         this.knockStation.triggerKnock(this.equipment, this.cameraRig, this.audio);
       },
       onGrindHold: (down) => {
+        if (down && this.autoAdvanceTimer !== null) return;
         this.audio.unlock();
         this.grindStation.setGrinding(down);
       },
       onTampHold: (down) => {
+        if (down && this.autoAdvanceTimer !== null) return;
         this.audio.unlock();
         this.tampStation.setPressing(down);
       },
       onExtractAction: () => {
+        if (this.autoAdvanceTimer !== null) return;
         this.audio.unlock();
         this.extractStation.triggerPrimaryAction(this.audio, this.cameraRig);
       },
       onSteamHold: (down) => {
+        if (down && this.autoAdvanceTimer !== null) return;
         this.audio.unlock();
         this.steamStation.setSteaming(down, this.audio);
       },
@@ -149,10 +155,12 @@ class CoffeeBaristaGame {
         this.steamStation.setPointerY(ny);
       },
       onIceAddCube: () => {
+        if (this.autoAdvanceTimer !== null) return;
         this.audio.unlock();
         this.iceStation.addIceCube(this.equipment, this.audio);
       },
       onIceHoldMilk: (down) => {
+        if (down && this.autoAdvanceTimer !== null) return;
         this.audio.unlock();
         this.iceStation.setPouringMilk(down);
       },
@@ -271,7 +279,7 @@ class CoffeeBaristaGame {
     });
 
     canvas.addEventListener('pointerdown', (e) => {
-      if (this.state.modal !== 'none') return;
+      if (this.state.modal !== 'none' || this.autoAdvanceTimer !== null) return;
       this.audio.unlock();
       if (e.button === 2) {
         if (this.state.station === 'pour') this.pourStation.cycleTool();
@@ -322,7 +330,7 @@ class CoffeeBaristaGame {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     window.addEventListener('keydown', (e) => {
-      if (e.repeat || this.state.modal !== 'none') return;
+      if (e.repeat || this.state.modal !== 'none' || this.autoAdvanceTimer !== null) return;
       if (e.code === 'Space') {
         if (this.state.station === 'menu') return;
         e.preventDefault();
@@ -336,15 +344,7 @@ class CoffeeBaristaGame {
         else if (this.state.station === 'pour') this.pourStation.cycleTool();
         else if (this.state.station === 'serve' && !this.state.served) this.triggerServeBell();
       } else if (e.code === 'Enter') {
-        if (
-          (this.state.station === 'knock' && this.lastKnock?.done) ||
-          (this.state.station === 'grind' && this.lastGrind?.canContinue) ||
-          (this.state.station === 'tamp' && this.lastTamp?.completed) ||
-          (this.state.station === 'extract' && this.lastExtract?.phase === 'done') ||
-          (this.state.station === 'steam' && this.lastSteam?.canContinue) ||
-          (this.state.station === 'ice' && this.lastIce?.canContinue) ||
-          (this.state.station === 'pour' && this.lastPour?.canFinish)
-        ) {
+        if (this.state.station === 'pour' && this.lastPour?.canFinish) {
           this.advanceStation();
         }
       }
@@ -408,6 +408,7 @@ class CoffeeBaristaGame {
   }
 
   private setStation(next: StationId): void {
+    this.autoAdvanceTimer = null;
     const prev = this.state.station;
     if (prev === 'knock') this.knockStation.exit(this.equipment);
     else if (prev === 'grind') this.grindStation.exit(this.equipment, this.audio);
@@ -576,16 +577,36 @@ class CoffeeBaristaGame {
 
     if (this.state.station === 'knock') {
       this.lastKnock = this.knockStation.update(dt, this.equipment, this.hands);
+      if (this.lastKnock.done && this.autoAdvanceTimer === null) {
+        this.autoAdvanceTimer = 0.25;
+      }
     } else if (this.state.station === 'grind') {
       this.lastGrind = this.grindStation.update(dt, this.equipment, this.hands, this.cameraRig, this.audio);
+      if (this.lastGrind.canContinue && this.autoAdvanceTimer === null) {
+        if (this.lastGrind.inSweetSpot) this.audio.playChime();
+        this.autoAdvanceTimer = 0.42;
+      }
     } else if (this.state.station === 'tamp') {
       this.lastTamp = this.tampStation.update(dt, this.equipment, this.hands, this.cameraRig, this.audio);
+      if (this.lastTamp.completed && this.autoAdvanceTimer === null) {
+        this.autoAdvanceTimer = 0.52;
+      }
     } else if (this.state.station === 'extract') {
       this.lastExtract = this.extractStation.update(dt, this.equipment, this.hands, this.particles, this.audio);
+      if (this.lastExtract.phase === 'done' && this.autoAdvanceTimer === null) {
+        this.autoAdvanceTimer = 0.45;
+      }
     } else if (this.state.station === 'steam') {
       this.lastSteam = this.steamStation.update(dt, this.equipment, this.hands, this.particles, this.audio);
+      if (this.lastSteam.canContinue && this.autoAdvanceTimer === null) {
+        this.autoAdvanceTimer = 0.45;
+      }
     } else if (this.state.station === 'ice') {
       this.lastIce = this.iceStation.update(dt, this.equipment, this.hands, this.audio);
+      if (this.lastIce.canContinue && this.autoAdvanceTimer === null) {
+        this.audio.playChime();
+        this.autoAdvanceTimer = 0.55;
+      }
     } else if (this.state.station === 'pour') {
       this.lastPour = this.pourStation.update(
         dt,
@@ -597,6 +618,14 @@ class CoffeeBaristaGame {
       );
     } else if (this.state.station === 'serve') {
       this.serveStation.update(dt, this.equipment, this.hands, this.particles);
+    }
+
+    if (this.autoAdvanceTimer !== null) {
+      this.autoAdvanceTimer -= dt;
+      if (this.autoAdvanceTimer <= 0) {
+        this.autoAdvanceTimer = null;
+        this.advanceStation();
+      }
     }
 
     this.hud.render(this.state, {

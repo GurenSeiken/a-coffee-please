@@ -361,14 +361,13 @@ export class CoffeeEquipment {
     this.espressoStreams.visible = false;
     this.espressoMachine.add(this.espressoStreams);
 
-    // Rotary Steam Knob (front right)
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.036, 7), darkMat);
-    knob.rotation.x = Math.PI / 2;
-    knob.position.set(0.19, 0.42, 0.295);
-    this.steamKnob.geometry = knob.geometry;
-    this.steamKnob.material = knob.material;
-    this.steamKnob.position.copy(knob.position);
-    this.steamKnob.rotation.copy(knob.rotation);
+    // Rotary Steam Knob (front right) — bake 90° X alignment into geometry so rotation.z spins cleanly around its shaft
+    const knobGeo = new THREE.CylinderGeometry(0.036, 0.04, 0.036, 7);
+    knobGeo.rotateX(Math.PI / 2);
+    this.steamKnob.geometry = knobGeo;
+    this.steamKnob.material = darkMat;
+    this.steamKnob.position.set(0.19, 0.42, 0.295);
+    this.steamKnob.rotation.set(0, 0, 0);
     this.espressoMachine.add(this.steamKnob);
 
     // Articulated Steam Wand (single continuous ball-joint + curved tube + rubber grip + nozzle tip)
@@ -933,6 +932,7 @@ export class CoffeeEquipment {
     this.grindStream.visible = false;
     this.setExtractLed(false);
     this.setPressureBar(0);
+    this.steamKnob.rotation.set(0, 0, 0);
     this.updateGrinderLcd(0, false);
     this.setGrinderBeanFill(1, 0, false);
     this.bellButton.position.y = 0.066;

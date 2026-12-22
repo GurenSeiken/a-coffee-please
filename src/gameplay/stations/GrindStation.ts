@@ -57,6 +57,9 @@ export class GrindStation {
     if (this.grinding && this.grams < this.maxGrams) {
       // ~5.6 g/s so hitting 18g takes ~3.2 satisfying seconds
       this.grams = Math.min(this.maxGrams, this.grams + dt * 5.6);
+      if (this.grams >= this.maxGrams) {
+        this.grinding = false;
+      }
       cameraRig.addShake(0.0045);
 
       // Vibrate grinder & visibly consume/drop beans inside hopper!

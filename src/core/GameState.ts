@@ -60,6 +60,7 @@ export const CUSTOMERS: CustomerProfile[] = [
   { id: 'lucas', name: 'Lucas', hairColor: '#3a2a1e', shirtColor: '#4d667a', skinColor: '#c98c65' },
   { id: 'valeria', name: 'Valeria', hairColor: '#261e1c', shirtColor: '#9c5a6c', skinColor: '#e4b08d', glasses: true },
   { id: 'tomas', name: 'Tomás', hairColor: '#724c2e', shirtColor: '#7a6348', skinColor: '#e0a985' },
+  { id: 'ines', name: 'Inés', hairColor: '#4a2e20', shirtColor: '#6d5b8c', skinColor: '#ecc2a0' },
 ];
 
 export const RECIPE_STEPS: Record<RecipeId, Exclude<StationId, 'menu' | 'knock'>[]> = {
@@ -77,14 +78,14 @@ export function getRecipeBaseFlavor(recipe: RecipeId): BaseFlavor {
   return 'espresso';
 }
 
-const SERVICE_ROTATION: { recipe: RecipeId; pattern: LattePatternId }[] = [
-  { recipe: 'latte', pattern: 'heart' },
-  { recipe: 'cappuccino', pattern: 'tulip' },
-  { recipe: 'iced_latte', pattern: 'free' },
-  { recipe: 'matcha', pattern: 'rosetta' },
-  { recipe: 'mocha', pattern: 'bear' },
-  { recipe: 'espresso', pattern: 'free' },
-  { recipe: 'latte', pattern: 'swan' },
+const STORY_ROTATION: { recipe: RecipeId; pattern: Exclude<LattePatternId, 'free'> }[] = [
+  { recipe: 'latte', pattern: 'ufo' },
+  { recipe: 'cappuccino', pattern: 'cat_crown' },
+  { recipe: 'matcha', pattern: 'octopus' },
+  { recipe: 'mocha', pattern: 'cactus' },
+  { recipe: 'latte', pattern: 'ghost' },
+  { recipe: 'matcha', pattern: 'saturn' },
+  { recipe: 'mocha', pattern: 'wizard_hat' },
 ];
 
 export function createInitialState(): GameState {
@@ -98,7 +99,7 @@ export function createInitialState(): GameState {
       orderNumber: 1,
       customer: CUSTOMERS[0],
       recipe: 'latte',
-      pattern: 'heart',
+      pattern: 'ufo',
     },
     scores: { grind: 0, tamp: 0, extract: 0, steam: 0, ice: 0, latteArt: 0 },
     telemetry: {
@@ -128,7 +129,7 @@ export function createNextOrder(
     const recipe = preferredRecipe ?? 'latte';
     return { orderNumber: nextNum, customer, recipe, pattern: 'free' };
   }
-  const pick = SERVICE_ROTATION[(nextNum - 1) % SERVICE_ROTATION.length];
+  const pick = STORY_ROTATION[(nextNum - 1) % STORY_ROTATION.length];
   return {
     orderNumber: nextNum,
     customer,
